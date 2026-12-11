@@ -13,7 +13,8 @@ export type DatabaseType =
   | 'pinecone'
   | 'elasticsearch'
   | 'redissearch'
-  | 'ahnlich';
+  | 'ahnlich'
+  | 'floo';
 
 export interface DatabaseOption {
   value: DatabaseType;
