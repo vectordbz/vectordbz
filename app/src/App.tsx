@@ -34,6 +34,7 @@ const App: React.FC = () => {
     downloading: boolean;
     progress: number;
     version?: string;
+    error?: string;
     updateInfo?: { version: string; releaseDate?: string; releaseName?: string };
   }>({
     available: false,
@@ -329,6 +330,7 @@ const App: React.FC = () => {
         downloading: status.downloading,
         progress: status.progress,
         version: status.version,
+        error: status.error,
       });
     };
     loadStatus();
@@ -341,7 +343,17 @@ const App: React.FC = () => {
         downloading: status.downloading,
         progress: status.progress,
         version: status.version,
+        error: status.error,
       });
+    });
+
+    // Surface updater failures (e.g. a rejected install) instead of
+    // leaving the user clicking a button that silently does nothing.
+    window.electronAPI.update.onError((info) => {
+      const errorText = typeof info === 'string' ? info : info?.error;
+      if (errorText) {
+        message.error(t('update.updateFailed', { error: errorText }));
+      }
     });
 
     window.electronAPI.update.onAvailable((info) => {
@@ -388,6 +400,7 @@ const App: React.FC = () => {
         window.electronAPI.update.removeAllListeners('update-available');
         window.electronAPI.update.removeAllListeners('update-downloaded');
         window.electronAPI.update.removeAllListeners('update-download-progress');
+        window.electronAPI.update.removeAllListeners('update-error');
       }
     };
   }, []);
