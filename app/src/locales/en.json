@@ -347,7 +347,8 @@
     "restartToApply": "Restart the app to apply the update",
     "restartApp": "Restart App",
     "failedToStartDownload": "Failed to start download",
-    "failedToRestart": "Failed to restart"
+    "failedToRestart": "Failed to restart",
+    "updateFailed": "Update failed: {{error}}"
   },
   "visualize": {
     "sampleSize": "SAMPLE SIZE",

@@ -347,7 +347,8 @@
     "restartToApply": "重启应用以应用更新",
     "restartApp": "重启应用",
     "failedToStartDownload": "启动下载失败",
-    "failedToRestart": "重启失败"
+    "failedToRestart": "重启失败",
+    "updateFailed": "更新失败：{{error}}"
   },
   "visualize": {
     "sampleSize": "样本大小",

@@ -1,3 +1,7 @@
 owner: vectordbz
 repo: vectordbz
 provider: github
+# Without this electron-updater logs "updaterCacheDirName is not specified"
+# and falls back to the app name. Keep in sync with UPDATER_CACHE_DIR_NAME
+# in src/updater/macUpdateInstaller.ts.
+updaterCacheDirName: VectorDBZ
