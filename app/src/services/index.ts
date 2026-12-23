@@ -36,6 +36,9 @@ export function createClient(type: DatabaseType, config: ConnectionConfig): Vect
     case 'chromadb':
       return new ChromaDBClient(config);
     case 'pgvector':
+    case 'floo':
+      // Floo's managed PostgreSQL speaks the pgvector protocol, so the
+      // Floo preset reuses the pgvector client unchanged.
       return new PgVectorClient(config);
     case 'pinecone':
       return new PineconeClient(config);

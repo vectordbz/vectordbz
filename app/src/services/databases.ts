@@ -11,6 +11,7 @@ export function getDatabaseColor(type: string) {
     elasticsearch: '#D7689D',
     redissearch: '#DC382D',
     ahnlich: '#FFFF50',
+    floo: '#6366f1',
   };
   return colors[type] || '#6366f1';
 }
@@ -82,6 +83,16 @@ export const databaseOptions: DatabaseOption[] = [
     color: getDatabaseColor('redissearch'),
     fields: ['host', 'port', 'password'],
     presets: { ...defaultPresets, host: 'localhost', port: 6379 },
+  },
+  {
+    // Floo provides managed PostgreSQL with pgvector, so it reuses the
+    // pgvector client; users enter the host, database, user, and password
+    // from their Floo database connection details and enable HTTPS/SSL.
+    value: 'floo',
+    label: 'Floo (PostgreSQL)',
+    color: getDatabaseColor('floo'),
+    fields: ['host', 'port', 'database', 'user', 'password'],
+    presets: { ...defaultPresets, port: 5432 },
   },
   {
     value: 'ahnlich',

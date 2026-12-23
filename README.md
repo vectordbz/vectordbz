@@ -32,6 +32,7 @@ VectorDBZ lets you connect to local or cloud vector database instances, explore 
 | **ChromaDB** | `v0.4+` |
 | **Pinecone** | Latest |
 | **pgvector (PostgreSQL)** | `PostgreSQL 11+` with `pgvector` extension |
+| **Floo (PostgreSQL)** | Managed PostgreSQL with `pgvector` extension |
 | **Elasticsearch** | `v8.x` |
 | **RedisSearch (Redis Stack)** | `v2.0+` |
 | **Ahnlich** | Latest |
