@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import * as vm from 'vm';
+import * as fs from 'node:fs';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import { autoUpdater } from 'electron-updater';
@@ -18,6 +19,14 @@ import {
   CollectionSchema,
 } from './types';
 import { connectionStore } from './services/store';
+import {
+  findPendingUpdateZip,
+  getCodesignDetails,
+  getPendingUpdateDir,
+  installMacUpdate,
+  isDeveloperIdSigned,
+  resolveMacInstallPlan,
+} from './updater/macUpdateInstaller';
 
 // Production mode detection
 const isProduction = app.isPackaged;
@@ -101,6 +110,7 @@ if (isProduction) {
       releaseName: info.releaseName,
     });
     log.info('Update ready to install - waiting for user to restart');
+    downloadedUpdateFile = info.downloadedFile || null;
     updateStatus.downloading = false;
     updateStatus.downloaded = true;
     updateStatus.progress = 100;
@@ -118,6 +128,11 @@ if (isProduction) {
     log.error('Auto-updater error:', error);
     updateStatus.checking = false;
     updateStatus.downloading = false;
+    // Clear `downloaded`: after a failed install (e.g. ShipIt rejecting the
+    // bundle) the downloaded package must not keep offering "Restart App",
+    // which would fail the same way on every click with no visible error.
+    updateStatus.downloaded = false;
+    downloadedUpdateFile = null;
     updateStatus.error = error.message || String(error);
     if (mainWindow) {
       mainWindow.webContents.send('update-status', { ...updateStatus });
@@ -139,6 +154,11 @@ const clients = new Map<string, { client: VectorDBClient; type: DatabaseType }>(
 
 // Store main window reference for IPC handlers
 let mainWindow: BrowserWindow | null = null;
+
+// Path of the verified update package from the `update-downloaded` event.
+// On macOS this is the zip the manual installer consumes (see
+// updater/macUpdateInstaller.ts); it is not exposed to the renderer.
+let downloadedUpdateFile: string | null = null;
 
 // Update status tracking
 const updateStatus: {
@@ -744,13 +764,59 @@ ipcMain.handle('update:downloadUpdate', async () => {
 
 // Restart and install handler - user chooses to restart and apply update
 ipcMain.handle('update:restartAndInstall', async () => {
-  if (isProduction && updateStatus.downloaded) {
-    log.info('User requested restart to install update');
-    // Quit and install will happen automatically
-    autoUpdater.quitAndInstall(false, true); // isSilent=false, isForceRunAfter=true
-    return { success: true };
+  if (!isProduction || !updateStatus.downloaded) {
+    return { success: false, error: 'No update downloaded or not in production' };
   }
-  return { success: false, error: 'No update downloaded or not in production' };
+
+  log.info('User requested restart to install update');
+
+  if (process.platform === 'darwin') {
+    try {
+      const zipPath =
+        (downloadedUpdateFile && fs.existsSync(downloadedUpdateFile)
+          ? downloadedUpdateFile
+          : null) ?? findPendingUpdateZip(getPendingUpdateDir(), updateStatus.version);
+      if (!zipPath) {
+        throw new Error('Downloaded update package not found. Please check for updates again.');
+      }
+
+      const plan = resolveMacInstallPlan({
+        execPath: process.execPath,
+        zipPath,
+        pid: process.pid,
+      });
+
+      // Squirrel.Mac (ShipIt) only replaces bundles signed with a Developer
+      // ID certificate. Unsigned/ad-hoc builds always fail its signature
+      // check, so install those manually from the verified zip instead.
+      const codesignDetails = await getCodesignDetails(plan.appBundlePath);
+      if (isDeveloperIdSigned(codesignDetails)) {
+        autoUpdater.quitAndInstall(false, true); // isSilent=false, isForceRunAfter=true
+        return { success: true };
+      }
+
+      log.info(
+        'App is not Developer ID signed; installing update manually instead of via Squirrel.Mac',
+      );
+      installMacUpdate(plan);
+      app.quit();
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      log.error('Failed to install downloaded update:', error);
+      updateStatus.downloaded = false;
+      downloadedUpdateFile = null;
+      updateStatus.error = message;
+      if (mainWindow) {
+        mainWindow.webContents.send('update-status', { ...updateStatus });
+      }
+      return { success: false, error: message };
+    }
+  }
+
+  // Quit and install will happen automatically
+  autoUpdater.quitAndInstall(false, true); // isSilent=false, isForceRunAfter=true
+  return { success: true };
 });
 
 // ============================================

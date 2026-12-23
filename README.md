@@ -68,6 +68,8 @@ If you see **"VectorDBZ is damaged"**, run:
 xattr -cr /Applications/VectorDBZ.app
 ```
 
+Because the app is not Developer ID signed, macOS in-app updates cannot use Squirrel.Mac (it rejects unsigned bundles). The updater therefore replaces the app bundle itself after you click **Restart App**. If an in-app update still fails, upgrade manually with `brew upgrade --cask vectordbz` or by downloading the latest release and replacing the app in `/Applications`.
+
 ---
 
 ## Development

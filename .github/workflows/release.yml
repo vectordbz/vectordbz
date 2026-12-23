@@ -68,12 +68,43 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends dpkg fakeroot rpm xz-utils
 
+      # Optional Developer ID signing: when the MACOS_CERT_P12 secret (base64
+      # encoded .p12) and MACOS_CERT_PASSWORD secret are configured and the
+      # MACOS_SIGN_IDENTITY repo variable holds the certificate name (e.g.
+      # "Developer ID Application: Name (TEAMID)"), macOS builds are signed
+      # with Developer ID so Squirrel.Mac auto-updates validate. Without the
+      # secrets the build stays unsigned and the app updater installs macOS
+      # updates manually instead; see app/src/updater/macUpdateInstaller.ts.
+      - name: Import macOS signing certificate (optional)
+        if: matrix.platform == 'darwin'
+        shell: bash
+        env:
+          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          if [ -z "$MACOS_CERT_P12" ]; then
+            echo "No macOS signing certificate configured, skipping import."
+            exit 0
+          fi
+          CERT_PATH="$RUNNER_TEMP/vectordbz-signing.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/vectordbz-build.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$MACOS_CERT_P12" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
+
       - name: Build and Make
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VITE_PUBLIC_POSTHOG_KEY: ${{ secrets.VITE_PUBLIC_POSTHOG_KEY }}
           VITE_PUBLIC_POSTHOG_HOST: ${{ secrets.VITE_PUBLIC_POSTHOG_HOST }}
+          OSX_SIGN_IDENTITY: ${{ vars.MACOS_SIGN_IDENTITY }}
         run: |
           set +e
           npm run make -- --arch=${{ matrix.arch }}
